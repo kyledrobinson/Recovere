@@ -1,69 +1,38 @@
 # Recovere
 
-Recovere is an interactive recovery and movement-learning prototype built around a targetable 3D anatomy atlas.
+Recovere is a recovery and movement-learning prototype. This first implementation imports the existing [Human Atlas](https://github.com/ashemag/human-atlas) explorer by ashemag without changing its renderer or interface. Symptom markers, assessments, video recommendations, and session persistence are planned, not implemented.
 
-The first product loop is:
+## Run locally
 
-**Locate → Describe → Test → Intervene → Retest → Learn**
+Requires Node.js 22.13 or newer and npm. No API keys or accounts are required.
 
-Users should be able to select an anatomical structure, pinpoint the exact location of pain/fatigue/tightness on the 3D surface, describe what provokes it, try a guided movement or recovery intervention, then record whether the original symptom improved.
-
-## Core goals
-
-- Targetable 3D muscles, tendons, ligaments, bones, joints and other relevant structures.
-- Surface-level pain/fatigue markers tied to a specific anatomical structure and 3D point.
-- Complaint types such as pain, fatigue, tightness, weakness, tingling and stiffness.
-- Structured symptom intake: intensity, sensation, duration, depth, triggers and functional limitations.
-- Curated fitness/physiotherapy video library with creators, body regions, movements, goals, contraindications and before/after tests.
-- Test → intervention → retest sessions that record what actually helped the user.
-- Future camera-based movement analysis for measurable form feedback and joint-angle tracking.
-- Longitudinal personal body map showing recurring and resolved issues.
-
-## Anatomy foundation
-
-Recovere is intended to build on the open-source [Human Atlas](https://github.com/ashemag/human-atlas) project by ashemag. Human Atlas provides the high-performance interactive anatomy renderer and the BodyParts3D-derived anatomy dataset.
-
-Human Atlas application code is MIT licensed. Anatomy data attribution/licensing must be preserved separately according to the upstream project.
-
-## Product boundary
-
-Recovere should not present a clicked structure as a diagnosis. A marker means **“symptom reported near/on this selected structure”** until the assessment process provides additional evidence. The application is a learning, tracking and guided self-assessment tool rather than a replacement for a licensed clinician or emergency medical care.
-
-## Milestone 1
-
-1. Bootstrap the Human Atlas renderer into this repository.
-2. Preserve anatomy attribution and upstream notices.
-3. Add Recovere complaint/session domain models.
-4. Add target mode: select structure → place exact 3D symptom marker.
-5. Add symptom drawer for pain/fatigue/tightness/weakness/tingling.
-6. Persist sessions locally for prototype testing.
-7. Add a curated video schema and seed content.
-
-## Working data model
-
-A symptom marker belongs to both an anatomical structure and an exact point on its rendered mesh.
-
-```ts
-interface SymptomMarker {
-  id: string;
-  structureId: string;
-  structureName: string;
-  conceptId?: string;
-  system: string;
-  side?: 'left' | 'right' | 'midline' | 'unknown';
-  localPosition: [number, number, number];
-  surfaceNormal?: [number, number, number];
-  complaint: {
-    types: ('pain' | 'fatigue' | 'tightness' | 'weakness' | 'tingling' | 'stiffness')[];
-    intensity: number;
-    sensations: string[];
-    depth?: 'surface' | 'deep' | 'uncertain';
-    provokedBy: string[];
-    notes?: string;
-  };
-}
+```sh
+npm install
+npm run dev
 ```
 
-## Status
+Open http://localhost:3016. The viewer supports orbit, zoom, structure selection, anatomical system filters, search, isolation, and exploded views. Anatomy geometry is included; no separate asset download is needed.
 
-Initial product architecture is being established. The next code milestone is importing the Human Atlas renderer and wiring its mesh-selection events into Recovere's symptom-marker workflow.
+For a reproducible install, use `npm ci`. Build with `npm run build`; static output is in `dist/`.
+
+## Validate
+
+```sh
+npm run check
+node scripts/validate-atlas.mjs
+node --experimental-strip-types scripts/validate-interactions.mjs
+npm run build
+```
+
+The explicit type-stripping flag supports the interaction validator's TypeScript imports on earlier Node 22 versions. Browser checks should also cover loading, selection, search, isolation, system controls, orbit/zoom, explosion, and mobile layout.
+
+## Source and licenses
+
+- Application source, configuration, dependencies, and browser assets are imported from Human Atlas commit `1c38bf35c254a891200d3cedecfd57abebe83d8d`.
+- The original Human Atlas MIT license is preserved verbatim in [licenses/HUMAN-ATLAS-MIT.txt](licenses/HUMAN-ATLAS-MIT.txt). Recovere's existing [LICENSE](LICENSE) is retained.
+- Anatomy assets under `public/models/` are BodyParts3D data, copyright The Database Center for Life Science, distributed under CC BY 4.0, **not** the application MIT license. The original [anatomy attribution](public/ATTRIBUTION.md) includes source links and adaptation details and remains available in the viewer.
+- [Import notes](docs/UPSTREAM_IMPORT.md) document provenance and optional source assets not bundled upstream. [Upstream README](docs/HUMAN_ATLAS_README.md) preserves the original documentation; its relative links refer to the upstream repository layout.
+
+## Product direction
+
+The intended loop is **Locate → Describe → Test → Intervene → Retest → Learn**. See the preserved [product vision](docs/PRODUCT_VISION.md) and [product architecture](docs/PRODUCT_ARCHITECTURE.md). Issue #2 is next: precise mesh-local symptom targeting and local persistence. The broader curated fitness video library follows targeting and body history.
