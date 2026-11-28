@@ -118,7 +118,7 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError}:P
    if(moving&&!s.isolate)fit(amount>.5?'front':s.view,Math.max(0,(amount-.3)/.7));
    const compactInspector=s.inspectorOpen&&el.clientWidth<768&&el.clientHeight>=el.clientWidth&&amount<.05;
    const frameAnatomy=s.isolate||compactInspector;
-   const isolateKey=frameAnatomy?s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen+':'+s.inspectorExpanded+':'+el.clientWidth+':'+el.clientHeight:'';
+   const isolateKey=frameAnatomy?s.isolate+':'+s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen+':'+s.inspectorExpanded+':'+el.clientWidth+':'+el.clientHeight:'';
    if(isolateKey!==lastIsolate||(s.isolate&&moving)){
     if(frameAnatomy){const box=new T.Box3();atlas.parts.forEach((p,i)=>{if(s.isolate?s.selected.includes(p.id):data[i*4+3]>.5)box.union(bounds[i].clone().translate(new T.Vector3(data[i*4],data[i*4+1],data[i*4+2])));});
      if(!box.isEmpty()){const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());const w=el.clientWidth,h=el.clientHeight,mobile=w<768,landscape=w>h&&h<=600;let left=20,right=w-20,top=mobile?175:110,bottom=h-170;if(s.inspectorOpen){if(landscape){right=w-335;top=100;bottom=h-125;}else if(mobile){const sheet=document.querySelector('.detail-sheet')?.getBoundingClientRect(),header=document.querySelector('.identity')?.getBoundingClientRect();top=(header?.bottom??94)+16;bottom=Math.max(top+40,(sheet?.top??h-290)-12);}else{right=w-370;left=w>1100?285:25;}}const direction=s.view==='front'?new T.Vector3(0,0,1)
