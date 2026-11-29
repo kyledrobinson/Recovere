@@ -10,12 +10,20 @@ export interface SurfaceAnchor {
   normal: Vector;
 }
 
+export interface SymptomAssessment {
+  onset: string;
+  movement: string;
+  range: string;
+  sensation: string;
+}
+
 export interface SymptomMarker extends SurfaceAnchor {
   id: string;
   type: SymptomType;
   intensity: number;
   notes: string;
   recordedAt?: string;
+  assessment?: SymptomAssessment;
 }
 
 export const markerStorageKey = 'recovere.symptom-markers.v1';
@@ -33,7 +41,16 @@ export function readMarkers(): SymptomMarker[] {
     isVector(marker.point) && isVector(marker.normal) && symptomTypes.includes(marker.type) &&
     Number.isInteger(marker.intensity) && marker.intensity >= 0 && marker.intensity <= 10 &&
     typeof marker.notes === 'string'
-  );
+  ).map(marker => {
+    const assessment = marker.assessment;
+    if (!assessment || Object.values({
+      onset:assessment.onset,movement:assessment.movement,range:assessment.range,sensation:assessment.sensation
+    }).some(value => typeof value !== 'string' || !value.trim())) {
+      const {assessment: _invalid,...record} = marker;
+      return record;
+    }
+    return marker;
+  });
 }
 
 export function recordedTime(marker: SymptomMarker): number | null {

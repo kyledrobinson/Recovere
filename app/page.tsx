@@ -1,3 +1,4 @@
+import AssessmentForm from './assessment-form';
 import BodyHistory from './body-history';
 import {markerStorageKey,readMarkers,symptomTypes,type SurfaceAnchor,type SymptomMarker,type SymptomType} from './symptoms';
 import {flushSync} from 'react-dom';
@@ -23,6 +24,8 @@ export default function Home(){
  const [targeting,setTargeting]=useState(false);
  const [draft,setDraft]=useState<SurfaceAnchor|null>(null);
  const [showSymptoms,setShowSymptoms]=useState(false);
+ const [assessmentId,setAssessmentId]=useState<string|null>(null);
+ const assessmentMarker=symptoms.find(marker=>marker.id===assessmentId);
  const [storageError,setStorageError]=useState('');
  const detailTitle=useRef<HTMLHeadingElement>(null);
  const [atlas,setAtlas]=useState<Atlas|null>(null),[state,setState]=useState(initial),[progress,setProgress]=useState(0),[error,setError]=useState(''),[panel,setPanel]=useState<'layers'|'search'|null>(null),[details,setDetails]=useState(false),[about,setAbout]=useState(false),[query,setQuery]=useState(''),[chosen,setChosen]=useState<Concept|null>(null);
@@ -86,10 +89,10 @@ export default function Home(){
   </div>}
   <Sheet open={showSymptoms} onOpenChange={open=>{
    setShowSymptoms(open);
-   if(!open){setDraft(null);setStorageError('');}
+   if(!open){setDraft(null);setAssessmentId(null);setStorageError('');}
   }}>
    <SheetContent className="symptom-sheet glass">
-    <SheetTitle>{draft?'Record a symptom':'Body history'}</SheetTitle>
+    <SheetTitle>{draft?'Record a symptom':assessmentMarker?'Assess symptom':'Body history'}</SheetTitle>
     <SheetDescription>Symptoms are reported near or on the selected structure. This does not identify a diagnosis.</SheetDescription>
     {draft?<form key={draft.structureId} onSubmit={event=>{
      event.preventDefault();
@@ -109,7 +112,13 @@ export default function Home(){
      <label>Intensity (0–10)<input name="intensity" type="number" min="0" max="10" step="1" defaultValue="5" required/></label>
      <label>Notes (optional)<textarea name="notes" rows={3} maxLength={500} placeholder="Sensation, trigger, or context"/></label>
      <Button type="submit">Save marker</Button>
-    </form>:<BodyHistory markers={symptoms} canShow={id=>parts.has(id)} onShow={id=>{
+    </form>:assessmentMarker?<AssessmentForm key={assessmentMarker.id} marker={assessmentMarker}
+      onCancel={()=>{setAssessmentId(null);setStorageError('');}}
+      onSave={assessment=>{
+       if(saveMarkers(symptoms.map(marker=>marker.id===assessmentMarker.id?{...marker,assessment}:marker))){
+        setAssessmentId(null);
+       }
+      }}/>:<BodyHistory onAssess={id=>{setStorageError('');setAssessmentId(id);}} markers={symptoms} canShow={id=>parts.has(id)} onShow={id=>{
       choosePart(id);
       setState(s=>({...s,isolate:true,explode:0}));
       setShowSymptoms(false);
