@@ -15,6 +15,7 @@ export interface SymptomMarker extends SurfaceAnchor {
   type: SymptomType;
   intensity: number;
   notes: string;
+  recordedAt?: string;
 }
 
 export const markerStorageKey = 'recovere.symptom-markers.v1';
@@ -33,4 +34,10 @@ export function readMarkers(): SymptomMarker[] {
     Number.isInteger(marker.intensity) && marker.intensity >= 0 && marker.intensity <= 10 &&
     typeof marker.notes === 'string'
   );
+}
+
+export function recordedTime(marker: SymptomMarker): number | null {
+  if (typeof marker.recordedAt !== 'string') return null;
+  const time = Date.parse(marker.recordedAt);
+  return Number.isFinite(time) ? time : null;
 }
