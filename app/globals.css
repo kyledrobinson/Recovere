@@ -166,3 +166,8 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
   body:has(.target-instructions) .symptom-library { visibility: hidden; }
   .detail-actions > button:first-child { min-height: 40px; }
 }
+
+.history-filters { display: grid; gap: 10px; }
+.history-filters label { gap: 4px; }
+.history-date { display: block; font-size: 13px; color: #4e5e6d; margin-bottom: 4px; }
+.history-comparison { color: #354e60; margin-block: 4px; font-size: 14px; }

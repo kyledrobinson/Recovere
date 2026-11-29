@@ -1,3 +1,4 @@
+import BodyHistory from './body-history';
 import {markerStorageKey,readMarkers,symptomTypes,type SurfaceAnchor,type SymptomMarker,type SymptomType} from './symptoms';
 import {flushSync} from 'react-dom';
 import {registerAtlasTools} from './agent-tools';
@@ -78,7 +79,7 @@ export default function Home(){
   <footer className="studio-footer"><span>{state.explode>.8?'Drag to pan':'Drag to orbit'} <b>·</b> Pinch to zoom <b>·</b> Tap to inspect</span><Button variant="ghost" onClick={()=>{setDetails(false);setPanel(null);setAbout(true);}}>Source & credits <ArrowUpRight size={12}/></Button></footer>
   {progress<100&&!error&&<div className="loading glass" role="status"><Activity size={18}/><div><strong>Preparing the anatomy</strong><span>{progress}% · Loading {atlas?.parts.length.toLocaleString()??'2,234'} pieces</span><div className="loading-track"><i style={{width:`${progress}%`}}/></div></div></div>}
   {error&&<div className="loading glass error" role="alert"><p>{error}</p><Button variant="ghost" onClick={()=>location.reload()}>Reload viewer</Button></div>}
-  <Button className="symptom-library" onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Symptoms ({symptoms.length})</Button>
+  <Button className="symptom-library" onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Body history ({symptoms.length})</Button>
   {placing&&<div className="target-instructions glass" role="status">
    <span>Tap the selected anatomy to mark a symptom.</span>
    <Button variant="ghost" onClick={()=>{setTargeting(false);setDetails(true);}}>Cancel</Button>
@@ -88,7 +89,7 @@ export default function Home(){
    if(!open){setDraft(null);setStorageError('');}
   }}>
    <SheetContent className="symptom-sheet glass">
-    <SheetTitle>{draft?'Record a symptom':'Saved symptoms'}</SheetTitle>
+    <SheetTitle>{draft?'Record a symptom':'Body history'}</SheetTitle>
     <SheetDescription>Symptoms are reported near or on the selected structure. This does not identify a diagnosis.</SheetDescription>
     {draft?<form key={draft.structureId} onSubmit={event=>{
      event.preventDefault();
@@ -97,7 +98,7 @@ export default function Home(){
      const intensity=Number(fields.get('intensity'));
      const notes=String(fields.get('notes')??'').trim();
      if(!symptomTypes.includes(type)||!Number.isInteger(intensity)||intensity<0||intensity>10)return;
-     if(saveMarkers([...symptoms,{...draft,id:crypto.randomUUID(),type,intensity,notes}])){
+     if(saveMarkers([...symptoms,{...draft,id:crypto.randomUUID(),type,intensity,notes,recordedAt:new Date().toISOString()}])){
       setDraft(null);
       setShowSymptoms(false);
       setDetails(true);
@@ -108,22 +109,11 @@ export default function Home(){
      <label>Intensity (0–10)<input name="intensity" type="number" min="0" max="10" step="1" defaultValue="5" required/></label>
      <label>Notes (optional)<textarea name="notes" rows={3} maxLength={500} placeholder="Sensation, trigger, or context"/></label>
      <Button type="submit">Save marker</Button>
-    </form>:<div className="symptom-records">
-     {symptoms.length===0&&<p>No symptoms saved in this browser.</p>}
-     {symptoms.map(marker=><article key={marker.id}>
-      <strong>{marker.structureName}</strong>
-      <p>{marker.type} · {marker.intensity}/10</p>
-      {marker.notes&&<p>{marker.notes}</p>}
-      <div className="symptom-record-actions">
-       <Button variant="outline" disabled={!parts.has(marker.structureId)} onClick={()=>{
-        choosePart(marker.structureId);
-        setState(s=>({...s,isolate:true,explode:0}));
-        setShowSymptoms(false);
-       }}>Show structure</Button>
-       <Button variant="ghost" aria-label={`Remove ${marker.type} marker on ${marker.structureName}`} onClick={()=>saveMarkers(symptoms.filter(item=>item.id!==marker.id))}>Remove</Button>
-      </div>
-     </article>)}
-    </div>}
+    </form>:<BodyHistory markers={symptoms} canShow={id=>parts.has(id)} onShow={id=>{
+      choosePart(id);
+      setState(s=>({...s,isolate:true,explode:0}));
+      setShowSymptoms(false);
+    }} onRemove={id=>saveMarkers(symptoms.filter(marker=>marker.id!==id))}/>}
     {storageError&&<p role="alert">{storageError}</p>}
    </SheetContent>
   </Sheet>
