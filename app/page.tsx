@@ -1,3 +1,4 @@
+import MovementTrialForm from './movement-trial';
 import FitnessLibrary from './fitness-library';
 import AssessmentForm from './assessment-form';
 import BodyHistory from './body-history';
@@ -26,6 +27,8 @@ export default function Home(){
  const [draft,setDraft]=useState<SurfaceAnchor|null>(null);
  const [showSymptoms,setShowSymptoms]=useState(false);
  const [showFitness,setShowFitness]=useState(false);
+ const [trialId,setTrialId]=useState<string|null>(null);
+ const trialMarker=symptoms.find(marker=>marker.id===trialId);
  const [assessmentId,setAssessmentId]=useState<string|null>(null);
  const assessmentMarker=symptoms.find(marker=>marker.id===assessmentId);
  const [storageError,setStorageError]=useState('');
@@ -95,10 +98,10 @@ export default function Home(){
   </div>}
   <Sheet open={showSymptoms} onOpenChange={open=>{
    setShowSymptoms(open);
-   if(!open){setDraft(null);setAssessmentId(null);setStorageError('');}
+   if(!open){setDraft(null);setAssessmentId(null);setTrialId(null);setStorageError('');}
   }}>
    <SheetContent className="symptom-sheet glass">
-    <SheetTitle>{draft?'Record a symptom':assessmentMarker?'Assess symptom':'Body history'}</SheetTitle>
+    <SheetTitle>{draft?'Record a symptom':assessmentMarker?'Assess symptom':trialMarker?'Movement trial':'Body history'}</SheetTitle>
     <SheetDescription>Symptoms are reported near or on the selected structure. This does not identify a diagnosis.</SheetDescription>
     {draft?<form key={draft.structureId} onSubmit={event=>{
      event.preventDefault();
@@ -124,7 +127,10 @@ export default function Home(){
        if(saveMarkers(symptoms.map(marker=>marker.id===assessmentMarker.id?{...marker,assessment}:marker))){
         setAssessmentId(null);
        }
-      }}/>:<BodyHistory onAssess={id=>{setStorageError('');setAssessmentId(id);}} markers={symptoms} canShow={id=>parts.has(id)} onShow={id=>{
+      }}/>:trialMarker?<MovementTrialForm marker={trialMarker}
+      onBack={()=>{setTrialId(null);setStorageError('');}}
+      onSave={trial=>saveMarkers(symptoms.map(marker=>marker.id===trialMarker.id?{...marker,trial}:marker))}
+     />:<BodyHistory onTrial={id=>{setStorageError('');setTrialId(id);}} onAssess={id=>{setStorageError('');setAssessmentId(id);}} markers={symptoms} canShow={id=>parts.has(id)} onShow={id=>{
       choosePart(id);
       setState(s=>({...s,isolate:true,explode:0}));
       setShowSymptoms(false);

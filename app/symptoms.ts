@@ -17,6 +17,25 @@ export interface SymptomAssessment {
   sensation: string;
 }
 
+export interface MovementTrial {
+  movement: string;
+  before: number;
+  intervention?: {description: string; videoId?: string};
+  after?: number;
+}
+
+function isRating(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 10;
+}
+
+function validTrial(value: MovementTrial | undefined): value is MovementTrial {
+  if (!value || typeof value.movement !== 'string' || !value.movement.trim() || !isRating(value.before)) return false;
+  const intervention = value.intervention;
+  if (intervention !== undefined && (!intervention || typeof intervention.description !== 'string' ||
+    !intervention.description.trim() || (intervention.videoId !== undefined && typeof intervention.videoId !== 'string'))) return false;
+  return value.after === undefined || (intervention !== undefined && isRating(value.after));
+}
+
 export interface SymptomMarker extends SurfaceAnchor {
   id: string;
   type: SymptomType;
@@ -24,6 +43,7 @@ export interface SymptomMarker extends SurfaceAnchor {
   notes: string;
   recordedAt?: string;
   assessment?: SymptomAssessment;
+  trial?: MovementTrial;
 }
 
 export const markerStorageKey = 'recovere.symptom-markers.v1';
@@ -42,6 +62,10 @@ export function readMarkers(): SymptomMarker[] {
     Number.isInteger(marker.intensity) && marker.intensity >= 0 && marker.intensity <= 10 &&
     typeof marker.notes === 'string'
   ).map(marker => {
+    if (!validTrial(marker.trial)) {
+      const {trial: _invalidTrial,...record} = marker;
+      marker = record;
+    }
     const assessment = marker.assessment;
     if (!assessment || Object.values({
       onset:assessment.onset,movement:assessment.movement,range:assessment.range,sensation:assessment.sensation
