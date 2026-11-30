@@ -6,12 +6,13 @@ interface Props {
   markers: SymptomMarker[];
   canShow: (id: string) => boolean;
   onShow: (id: string) => void;
+  onAssess: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle:'medium',timeStyle:'short'});
 
-export default function BodyHistory({markers,canShow,onShow,onRemove}: Props) {
+export default function BodyHistory({markers,canShow,onShow,onAssess,onRemove}: Props) {
   const [structure,setStructure] = useState('');
   const [symptom,setSymptom] = useState('');
   const structures = useMemo(() => Array.from(
@@ -61,7 +62,16 @@ export default function BodyHistory({markers,canShow,onShow,onRemove}: Props) {
             {delta === 0 ? 'Same intensity' : `${Math.abs(delta)} ${delta > 0 ? 'higher' : 'lower'}`} than the previous report for this structure and symptom ({previous.intensity}/10).
           </p>}
           {marker.notes && <p>{marker.notes}</p>}
+          {marker.assessment && <dl className="assessment-summary">
+            <dt>Onset</dt><dd>{marker.assessment.onset}</dd>
+            <dt>Provoking movement</dt><dd>{marker.assessment.movement}</dd>
+            <dt>Range</dt><dd>{marker.assessment.range}</dd>
+            <dt>Sensation</dt><dd>{marker.assessment.sensation}</dd>
+          </dl>}
           <div className="symptom-record-actions">
+            <Button variant="outline" onClick={()=>onAssess(marker.id)}>
+              {marker.assessment ? 'Edit assessment' : 'Start assessment'}
+            </Button>
             <Button variant="outline" disabled={!canShow(marker.structureId)} onClick={()=>onShow(marker.structureId)}>Show structure</Button>
             <Button variant="ghost" aria-label={`Remove ${marker.type} marker on ${marker.structureName}`} onClick={()=>onRemove(marker.id)}>Remove</Button>
           </div>
