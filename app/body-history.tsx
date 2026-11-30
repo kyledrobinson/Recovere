@@ -6,13 +6,14 @@ interface Props {
   markers: SymptomMarker[];
   canShow: (id: string) => boolean;
   onShow: (id: string) => void;
+  onTrial: (id: string) => void;
   onAssess: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle:'medium',timeStyle:'short'});
 
-export default function BodyHistory({markers,canShow,onShow,onAssess,onRemove}: Props) {
+export default function BodyHistory({markers,canShow,onShow,onTrial,onAssess,onRemove}: Props) {
   const [structure,setStructure] = useState('');
   const [symptom,setSymptom] = useState('');
   const structures = useMemo(() => Array.from(
@@ -68,7 +69,13 @@ export default function BodyHistory({markers,canShow,onShow,onAssess,onRemove}: 
             <dt>Range</dt><dd>{marker.assessment.range}</dd>
             <dt>Sensation</dt><dd>{marker.assessment.sensation}</dd>
           </dl>}
+          {marker.trial?.after !== undefined && <p className="history-comparison">
+            Movement retest: {marker.trial.before}/10 before &rarr; {marker.trial.after}/10 after
+          </p>}
           <div className="symptom-record-actions">
+            <Button variant="outline" onClick={()=>onTrial(marker.id)}>
+              {marker.trial?.after !== undefined ? 'View retest' : marker.trial ? 'Resume movement trial' : 'Start movement trial'}
+            </Button>
             <Button variant="outline" onClick={()=>onAssess(marker.id)}>
               {marker.assessment ? 'Edit assessment' : 'Start assessment'}
             </Button>
