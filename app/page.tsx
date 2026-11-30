@@ -1,3 +1,4 @@
+import MovementCamera from './movement-camera';
 import MovementTrialForm from './movement-trial';
 import FitnessLibrary from './fitness-library';
 import AssessmentForm from './assessment-form';
@@ -26,6 +27,7 @@ export default function Home(){
  const [targeting,setTargeting]=useState(false);
  const [draft,setDraft]=useState<SurfaceAnchor|null>(null);
  const [showSymptoms,setShowSymptoms]=useState(false);
+ const [showCamera,setShowCamera]=useState(false);
  const [showFitness,setShowFitness]=useState(false);
  const [trialId,setTrialId]=useState<string|null>(null);
  const trialMarker=symptoms.find(marker=>marker.id===trialId);
@@ -90,7 +92,9 @@ export default function Home(){
   <div className="symptom-library atlas-library-actions">
   <Button onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Body history ({symptoms.length})</Button>
    <Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowFitness(true);}}>Fitness videos</Button>
+   <Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowCamera(true);}}>Movement camera</Button>
   </div>
+  <MovementCamera open={showCamera} onOpenChange={setShowCamera}/>
   <FitnessLibrary open={showFitness} onOpenChange={setShowFitness}/>
   {placing&&<div className="target-instructions glass" role="status">
    <span>Tap the selected anatomy to mark a symptom.</span>
