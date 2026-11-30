@@ -189,3 +189,9 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
 .fitness-results h3 a { color: #263b48; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .fitness-results h3 svg { display: inline; vertical-align: middle; }
 .fitness-results li > p:last-child { font-size: 14px; }
+
+.movement-camera { gap: 12px; }
+.movement-preview { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #182536; border-radius: 10px; }
+.camera-angles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.camera-angles > div { padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.camera-angles dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; }
