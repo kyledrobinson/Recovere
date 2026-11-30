@@ -6,7 +6,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createExplosionLayout} from './explosion-layout';
 import {decodeModelResponse} from './model-download';
 import {PointerTap} from './pointer-tap';
-import {SYSTEMS,type Atlas,type SceneState} from './anatomy';
+import {SYSTEMS,BODY_SURFACE_ID,isBodyView,isPartVisible,type Atlas,type SceneState} from './anatomy';
 import type {SurfaceAnchor,SymptomMarker} from './symptoms';
 interface Props {targeting:boolean;symptoms:SymptomMarker[];draft:SurfaceAnchor|null;onAnchor:(hit:SurfaceAnchor)=>void;atlas:Atlas;state:SceneState;onSelect:(id:string)=>void;onProgress:(n:number)=>void;onError:(s:string)=>void}
 export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,targeting,symptoms,draft,onAnchor}:Props){
@@ -42,7 +42,7 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
   markerMaterial.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif (distance(gl_PointCoord, vec2(0.5)) > 0.5) discard;');};
   const markers=new T.Points(markerGeometry,markerMaterial);markers.frustumCulled=false;markers.renderOrder=10;markers.visible=false;scene.add(markers);
   const symptomGeometry=new T.BufferGeometry();
-   const symptomMaterial=new T.PointsMaterial({color:0xd82252,size:13,sizeAttenuation:false});
+   const symptomMaterial=new T.PointsMaterial({color:0xd82252,transparent:true,depthWrite:false,size:13,sizeAttenuation:false});
    symptomMaterial.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',
      '#include <clipping_planes_fragment>\nif (distance(gl_PointCoord, vec2(0.5)) > 0.5) discard;');
@@ -73,6 +73,8 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
    };materials.push(m);return m;
   };
   const mats=new Map(SYSTEMS.map(s=>[s.id,materialFor(s.id)]));
+   const surfaceMaterial=mats.get('integumentary')!;
+   symptomPoints.renderOrder=11;
   let loaded=0;
   const loadChunk=async(ci:number)=>{
    const chunk=atlas.chunks[ci],compressed=!!chunk.gzip&&typeof DecompressionStream!=='undefined';const response=await fetch(compressed?chunk.gzip!:chunk.url,{signal:abort.signal});const buffer=await decodeModelResponse(response,chunk.bytes,compressed);if(disposed)return;
@@ -129,8 +131,18 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
    const moving=Math.abs(amount-s.explode)>.0001;
    if(moving){amount=T.MathUtils.damp(amount,s.explode,8,dt);dirty=true;}
    if(changed||moving||lastExtent<0){
-    const visible=new Set(s.visible),selection=new Set(s.selected);
-    const visibleParts=atlas.parts.filter(p=>s.isolate?selection.has(p.id):visible.has(p.system)||selection.has(p.id));
+    const selection=new Set(s.selected);
+    const solidSurface=(isBodyView(s)||(s.isolate&&s.selected.length===1&&s.selected[0]===BODY_SURFACE_ID))&&s.selected.every(id=>atlas.parts[partIndices.get(id)??-1]?.system==='integumentary');
+    if(surfaceMaterial.transparent===solidSurface){
+     surfaceMaterial.transparent=!solidSurface;
+     surfaceMaterial.opacity=solidSurface?1:.10;
+     surfaceMaterial.depthWrite=solidSurface;
+     surfaceMaterial.roughness=solidSurface?.92:.53;
+     surfaceMaterial.metalness=0;
+     surfaceMaterial.needsUpdate=true;
+    }
+    symptomMaterial.depthTest=!isBodyView(s);
+    const visibleParts=atlas.parts.filter(p=>isPartVisible(p,s));
     const nextLayoutKey=visibleParts.map(p=>p.id).join(',')+':'+camera.aspect.toFixed(3);
     if(nextLayoutKey!==layoutKey){const layout=createExplosionLayout(visibleParts,camera.aspect);packingWidth=layout.width;packingHeight=layout.height;atlas.parts.forEach((p,i)=>{const cell=layout.cells.get(p.id);offsets[i]=cell?new T.Vector3(cell.x,cell.y+.85,0):centers[i].clone();});layoutKey=nextLayoutKey;if(amount>.05&&!s.isolate)fit(s.view,Math.max(0,(amount-.3)/.7));}
 
@@ -138,7 +150,7 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
      const c=centers[i],destination=offsets[i];let dx=0,dy=0,dz=0;
      if(amount<=.45){const t=amount/.45;const group=SYSTEMS.findIndex(sys=>sys.id===p.system);const angle=group/SYSTEMS.length*Math.PI*2;dx=Math.sin(angle)*t*.48;dy=(c.y-.85)*t*.28;dz=Math.cos(angle)*t*.48;}
      else {const t=(amount-.45)/.55,group=SYSTEMS.findIndex(sys=>sys.id===p.system),angle=group/SYSTEMS.length*Math.PI*2;dx=T.MathUtils.lerp(Math.sin(angle)*.48,destination.x-c.x,t);dy=T.MathUtils.lerp((c.y-.85)*.28,destination.y-c.y,t);dz=T.MathUtils.lerp(Math.cos(angle)*.48,-c.z,t);}
-     const selected=selection.has(p.id);data.set([dx,dy,dz,(s.isolate?selected:visible.has(p.system)||selected)?1:0],i*4);selectedData[i*4]=selected?255:0;
+     const selected=selection.has(p.id);data.set([dx,dy,dz,isPartVisible(p,s)?1:0],i*4);selectedData[i*4]=selected?255:0;
      markerPositions.set(data[i*4+3]>.5?[c.x+dx,c.y+dy,c.z+dz]:[10000,10000,10000],i*3);const mesh=pickers[i];if(mesh){mesh.position.set(dx,dy,dz);mesh.updateMatrix();mesh.updateMatrixWorld(true);}
     });partTexture.needsUpdate=true;selectionTexture.needsUpdate=true;markerGeometry.attributes.position.needsUpdate=true;lastState=s;lastExtent=amount;dirty=true;
    }
@@ -165,7 +177,7 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
     const positions:number[]=[];
     for(const anchor of current.draft?[...current.symptoms,current.draft]:current.symptoms){
      const index=partIndices.get(anchor.structureId);
-     if(index===undefined||data[index*4+3]<.5)continue;
+     if(index===undefined||(!isBodyView(s)&&data[index*4+3]<.5))continue;
      const offset=index*4;
      for(let axis=0;axis<3;axis++){
       positions.push(anchor.point[axis]+data[offset+axis]+anchor.normal[axis]*.0015);
