@@ -175,3 +175,17 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
 .assessment-summary { margin-block: 10px; display: grid; gap: 3px; }
 .assessment-summary dt { font-size: 12px; font-weight: 600; color: #4e5e6d; }
 .assessment-summary dd { margin: 0 0 5px; }
+
+.atlas-library-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fitness-library { width: min(100%, 440px) !important; max-width: 100% !important; overflow-y: auto; padding: 48px 20px 24px; }
+.fitness-filters, .fitness-filter-pair > div { display: grid; gap: 5px; min-width: 0; }
+.fitness-filter-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.fitness-filters label, .fitness-video-meta { font-size: 13px; color: #4e5e6d; }
+.fitness-filters input, .fitness-filters select {
+  width: 100%; min-height: 44px; padding: 8px; border: 1px solid #a4aeb8; border-radius: 6px; background: white; font-size: 16px;
+}
+.fitness-results { display: grid; gap: 12px; list-style: none; padding: 0; }
+.fitness-results li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.fitness-results h3 a { color: #263b48; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.fitness-results h3 svg { display: inline; vertical-align: middle; }
+.fitness-results li > p:last-child { font-size: 14px; }

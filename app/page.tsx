@@ -1,3 +1,4 @@
+import FitnessLibrary from './fitness-library';
 import AssessmentForm from './assessment-form';
 import BodyHistory from './body-history';
 import {markerStorageKey,readMarkers,symptomTypes,type SurfaceAnchor,type SymptomMarker,type SymptomType} from './symptoms';
@@ -24,6 +25,7 @@ export default function Home(){
  const [targeting,setTargeting]=useState(false);
  const [draft,setDraft]=useState<SurfaceAnchor|null>(null);
  const [showSymptoms,setShowSymptoms]=useState(false);
+ const [showFitness,setShowFitness]=useState(false);
  const [assessmentId,setAssessmentId]=useState<string|null>(null);
  const assessmentMarker=symptoms.find(marker=>marker.id===assessmentId);
  const [storageError,setStorageError]=useState('');
@@ -82,7 +84,11 @@ export default function Home(){
   <footer className="studio-footer"><span>{state.explode>.8?'Drag to pan':'Drag to orbit'} <b>·</b> Pinch to zoom <b>·</b> Tap to inspect</span><Button variant="ghost" onClick={()=>{setDetails(false);setPanel(null);setAbout(true);}}>Source & credits <ArrowUpRight size={12}/></Button></footer>
   {progress<100&&!error&&<div className="loading glass" role="status"><Activity size={18}/><div><strong>Preparing the anatomy</strong><span>{progress}% · Loading {atlas?.parts.length.toLocaleString()??'2,234'} pieces</span><div className="loading-track"><i style={{width:`${progress}%`}}/></div></div></div>}
   {error&&<div className="loading glass error" role="alert"><p>{error}</p><Button variant="ghost" onClick={()=>location.reload()}>Reload viewer</Button></div>}
-  <Button className="symptom-library" onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Body history ({symptoms.length})</Button>
+  <div className="symptom-library atlas-library-actions">
+  <Button onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Body history ({symptoms.length})</Button>
+   <Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowFitness(true);}}>Fitness videos</Button>
+  </div>
+  <FitnessLibrary open={showFitness} onOpenChange={setShowFitness}/>
   {placing&&<div className="target-instructions glass" role="status">
    <span>Tap the selected anatomy to mark a symptom.</span>
    <Button variant="ghost" onClick={()=>{setTargeting(false);setDetails(true);}}>Cancel</Button>
