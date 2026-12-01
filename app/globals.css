@@ -189,3 +189,9 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
 .fitness-results h3 a { color: #263b48; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .fitness-results h3 svg { display: inline; vertical-align: middle; }
 .fitness-results li > p:last-child { font-size: 14px; }
+
+.body-dock-copy { display: grid; align-content: center; gap: 4px; min-height: 64px; }
+.body-dock-copy span { color: #4e5e6d; font-size: 12px; }
+@media (max-width: 767px) {
+  .studio:has(.body-dock-copy) .scene-caption { visibility: hidden; }
+}
