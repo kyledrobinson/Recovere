@@ -86,3 +86,112 @@ h1 .edition{font-family:inherit;font-weight:500;font-size:10px;letter-spacing:.0
 @media(max-width:767px){body:has(.detail-sheet) .view-controls{visibility:hidden}}
 
 @media(max-height:600px) and (orientation:landscape){body:has(.detail-sheet) .bottom-dock{left:12px;right:324px;width:auto;transform:none;max-width:none;margin:0}}
+
+.mobile-detail-toggle { display: none; }
+.identity-meta, .system-count, .scene-caption, .slider-endpoints,
+.panel-foot, .panel-foot button, .studio-footer button, .context-note {
+  color: #4e5e6d;
+  font-size: 12px;
+}
+.layer-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.layer-presets button, .system-name { font-size: 13px; }
+.system-name { color: #546371; }
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .detail-sheet, .detail-sheet.is-isolated {
+    bottom: calc(139px + env(safe-area-inset-bottom)) !important;
+    max-height: min(38dvh, 240px);
+    padding: 12px 14px !important;
+    gap: 6px !important;
+    transition: none;
+  }
+  .detail-sheet:not(.details-expanded) .detail-scroll { display: none; }
+  .detail-sheet.details-expanded { max-height: min(42dvh, 280px); }
+  .detail-header { gap: 4px; }
+  .detail-header .detail-accent { display: none; }
+  .mobile-detail-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    min-height: 36px;
+    padding-inline: 0;
+    color: #354e60;
+  }
+  .detail-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .detail-actions .primary-action { flex: 1; }
+  .detail-actions .secondary-action { min-height: 44px; }
+  .identity-meta { font-size: 11px; }
+  .studio-footer button { font-size: 11px; }
+  body:has(.detail-sheet) .scene-caption { visibility: hidden; }
+}
+
+.symptom-library {
+  position: absolute;
+  z-index: 3;
+  left: 32px;
+  bottom: 52px;
+}
+.target-instructions {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.symptom-sheet { overflow-y: auto; padding: 48px 24px 24px; }
+.symptom-sheet form, .symptom-sheet label, .symptom-records {
+  display: grid;
+  gap: 12px;
+}
+.symptom-sheet input, .symptom-sheet select, .symptom-sheet textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #a4aeb8;
+  border-radius: 6px;
+  background: white;
+  font-size: 16px;
+}
+.symptom-records article { border-bottom: 1px solid var(--border); padding-bottom: 12px; overflow-wrap: anywhere; }
+.symptom-record-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+@media (max-width: 767px) {
+  .symptom-library { left: 12px; bottom: calc(30px + env(safe-area-inset-bottom)); transform: translateY(-112px); }
+  body:has(.detail-sheet) .symptom-library { visibility: hidden; }
+  .target-instructions { top: auto; bottom: calc(143px + env(safe-area-inset-bottom)); }
+  body:has(.target-instructions) .symptom-library { visibility: hidden; }
+  .detail-actions > button:first-child { min-height: 40px; }
+}
+
+.history-filters { display: grid; gap: 10px; }
+.history-filters label { gap: 4px; }
+.history-date { display: block; font-size: 13px; color: #4e5e6d; margin-bottom: 4px; }
+.history-comparison { color: #354e60; margin-block: 4px; font-size: 14px; }
+
+.assessment-summary { margin-block: 10px; display: grid; gap: 3px; }
+.assessment-summary dt { font-size: 12px; font-weight: 600; color: #4e5e6d; }
+.assessment-summary dd { margin: 0 0 5px; }
+
+.atlas-library-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fitness-library { width: min(100%, 440px) !important; max-width: 100% !important; overflow-y: auto; padding: 48px 20px 24px; }
+.fitness-filters, .fitness-filter-pair > div { display: grid; gap: 5px; min-width: 0; }
+.fitness-filter-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.fitness-filters label, .fitness-video-meta { font-size: 13px; color: #4e5e6d; }
+.fitness-filters input, .fitness-filters select {
+  width: 100%; min-height: 44px; padding: 8px; border: 1px solid #a4aeb8; border-radius: 6px; background: white; font-size: 16px;
+}
+.fitness-results { display: grid; gap: 12px; list-style: none; padding: 0; }
+.fitness-results li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.fitness-results h3 a { color: #263b48; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.fitness-results h3 svg { display: inline; vertical-align: middle; }
+.fitness-results li > p:last-child { font-size: 14px; }
+
+.movement-camera { gap: 12px; }
+.movement-preview { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #182536; border-radius: 10px; }
+.camera-angles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.camera-angles > div { padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.camera-angles dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; }
