@@ -1,3 +1,5 @@
+import PersonalBodyMap from './personal-body-map';
+import {proportionsKey,readProportions,type BodyProportions} from './body-proportions';
 import MovementTrialForm from './movement-trial';
 import FitnessLibrary from './fitness-library';
 import AssessmentForm from './assessment-form';
@@ -26,6 +28,8 @@ export default function Home(){
  const [targeting,setTargeting]=useState(false);
  const [draft,setDraft]=useState<SurfaceAnchor|null>(null);
  const [showSymptoms,setShowSymptoms]=useState(false);
+ const [showPersonal,setShowPersonal]=useState(false);
+ const [proportions,setProportions]=useState(readProportions);
  const [showFitness,setShowFitness]=useState(false);
  const [trialId,setTrialId]=useState<string|null>(null);
  const trialMarker=symptoms.find(marker=>marker.id===trialId);
@@ -79,7 +83,7 @@ export default function Home(){
   }
  }
  return <main className="studio">
-  {atlas&&<AnatomyScene atlas={atlas} state={{...state,inspectorOpen:details&&selectedParts.length>0,inspectorExpanded:expandedDetails}} onSelect={choosePart} targeting={placing} draft={draft} symptoms={symptoms} onAnchor={anchor=>{
+  {atlas&&<AnatomyScene atlas={atlas} proportions={proportions} state={{...state,inspectorOpen:details&&selectedParts.length>0,inspectorExpanded:expandedDetails}} onSelect={choosePart} targeting={placing} draft={draft} symptoms={symptoms} onAnchor={anchor=>{
    const part=parts.get(anchor.structureId);
    if(!part||!canMarkPart(part))return;
    setDraft(anchor);
@@ -115,7 +119,15 @@ export default function Home(){
   <div className="symptom-library atlas-library-actions">
   <Button onClick={()=>{setDetails(false);setTargeting(false);setShowSymptoms(true);}}>Body history ({symptoms.length})</Button>
    <Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowFitness(true);}}>Fitness videos</Button>
+   <Button variant="outline" onClick={()=>{setDetails(false);setTargeting(false);setPanel(null);setShowPersonal(true);}}>Personalize</Button>
   </div>
+  <PersonalBodyMap open={showPersonal} onOpenChange={setShowPersonal} value={proportions} onSave={(value:BodyProportions)=>{
+   try{localStorage.setItem(proportionsKey,JSON.stringify(value));}
+   catch{return false;}
+   setProportions(value);
+   showPreset(DEFAULT_VISIBLE);
+   return true;
+  }}/>
   <FitnessLibrary open={showFitness} onOpenChange={setShowFitness}/>
   {placing&&<div className="target-instructions glass" role="status">
    <span>Tap the selected anatomy to mark a symptom.</span>

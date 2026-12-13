@@ -8,9 +8,12 @@ import {decodeModelResponse} from './model-download';
 import {PointerTap} from './pointer-tap';
 import {SYSTEMS,BODY_SURFACE_ID,isBodyView,isPartVisible,type Atlas,type SceneState} from './anatomy';
 import type {SurfaceAnchor,SymptomMarker} from './symptoms';
-interface Props {targeting:boolean;symptoms:SymptomMarker[];draft:SurfaceAnchor|null;onAnchor:(hit:SurfaceAnchor)=>void;atlas:Atlas;state:SceneState;onSelect:(id:string)=>void;onProgress:(n:number)=>void;onError:(s:string)=>void}
-export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,targeting,symptoms,draft,onAnchor}:Props){
+import type {BodyProportions} from './body-proportions';
+interface Props {proportions:BodyProportions;targeting:boolean;symptoms:SymptomMarker[];draft:SurfaceAnchor|null;onAnchor:(hit:SurfaceAnchor)=>void;atlas:Atlas;state:SceneState;onSelect:(id:string)=>void;onProgress:(n:number)=>void;onError:(s:string)=>void}
+export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,targeting,symptoms,draft,onAnchor,proportions}:Props){
  const host=useRef<HTMLDivElement>(null),latest=useRef(state),select=useRef(onSelect);
+ const proportionRef=useRef(proportions);
+ proportionRef.current=proportions;
  const symptomState=useRef({targeting,symptoms,draft,onAnchor});
  symptomState.current={targeting,symptoms,draft,onAnchor};
  latest.current=state;select.current=onSelect;
@@ -51,6 +54,9 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
    symptomPoints.frustumCulled=false;
    scene.add(symptomPoints);
    const partIndices=new Map(atlas.parts.map((part,i)=>[part.id,i]));
+   const surfaceMeshes:T.Mesh[]=[];
+   const bodyScale=new T.Vector3(1,1,1);
+   let lastProportions:BodyProportions|undefined;
    let lastSymptoms:SymptomMarker[]|undefined;
    let lastDraft:SurfaceAnchor|null|undefined;
    const hover=document.createElement('div');hover.className='part-hover';hover.setAttribute('role','tooltip');hover.hidden=true;el.appendChild(hover);
@@ -88,16 +94,16 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
     g.setAttribute('partIndex',new T.BufferAttribute(new Float32Array(p.vertexCount).fill(i),1));
     const list=groups.get(p.system)??[];list.push(g);groups.set(p.system,list);
    });
-   groups.forEach((gs,system)=>{const geometry=mergeGeometries(gs,false);if(!geometry)throw new Error('Could not assemble anatomy geometry.');geometries.push(geometry);const mesh=new T.Mesh(geometry,mats.get(system as never));mesh.frustumCulled=false;scene.add(mesh);});
+   groups.forEach((gs,system)=>{const geometry=mergeGeometries(gs,false);if(!geometry)throw new Error('Could not assemble anatomy geometry.');geometries.push(geometry);const mesh=new T.Mesh(geometry,mats.get(system as never));mesh.frustumCulled=false;if(system==='integumentary'){surfaceMeshes.push(mesh);mesh.scale.copy(bodyScale);}scene.add(mesh);});
    lastState=null;loaded++;onProgress(Math.round(loaded/atlas.chunks.length*100));dirty=true;
   };
   (async()=>{try{let cursor=0;await Promise.all(Array.from({length:3},async()=>{while(cursor<atlas.chunks.length){const i=cursor++;await loadChunk(i);}}));if(!disposed){ready=true;dirty=true;}}catch(e){if(!disposed)onError(e instanceof Error?e.message:'Could not load the anatomy.');}})();
   const fit=(view:string,extent=0)=>{
    const aspect=camera.aspect,mobile=el.clientWidth<768,normalDistance=mobile?Math.max(4.5,1.8*el.clientHeight/Math.max(160,el.clientHeight-350)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))):4;
    const reservedHeight=mobile?350:270;const availableAspect=Math.max(.35,(el.clientWidth-(mobile?40:340))/Math.max(160,el.clientHeight-reservedHeight));const atlasDistance=Math.max(packingHeight,packingWidth/availableAspect)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))*(el.clientHeight/Math.max(160,el.clientHeight-reservedHeight))*1.08;
-   const distance=T.MathUtils.lerp(normalDistance,Math.max(.2,atlasDistance),extent);if(extent>.8)view='front';
+   const distance=T.MathUtils.lerp(normalDistance*Math.max(1,...bodyScale.toArray()),Math.max(.2,atlasDistance),extent);if(extent>.8)view='front';
    const direction=view==='front'?new T.Vector3(0,.02,1):view==='back'?new T.Vector3(0,.02,-1):view==='side'?new T.Vector3(1,.02,0):new T.Vector3(.35,.06,1).normalize();
-   controls.target.set(extent>.1&&el.clientWidth>767?-packingWidth*.12:0,extent>.1||mobile?.85:.68,0);camera.position.copy(controls.target).addScaledVector(direction,distance);controls.update();dirty=true;
+   controls.target.set(extent>.1&&el.clientWidth>767?-packingWidth*.12:0,(extent>.1||mobile?.85:.68)*bodyScale.y,0);camera.position.copy(controls.target).addScaledVector(direction,distance);controls.update();dirty=true;
   };
   const resize=()=>{lastIsolate='';camera.clearViewOffset();layoutKey='';lastState=null;renderer.setPixelRatio(Math.min(devicePixelRatio,el.clientWidth<768||el.clientHeight<600?1.5:2));camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight);fit(latest.current.view,amount);};const observer=new ResizeObserver(resize);observer.observe(el);
   const raycaster=new T.Raycaster(),pointer=new T.Vector2(),tap=new PointerTap(),worldBox=new T.Box3(),hitPoint=new T.Vector3();
@@ -107,14 +113,14 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
   const up=(e:PointerEvent)=>{
    const validTap=tap.up(e.pointerId,e.clientX,e.clientY);if(!validTap||!ready)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
    let nearest=Infinity,found=-1;let hit:T.Intersection|undefined;const hasSolid=atlas.parts.some((p,i)=>p.system!=='integumentary'&&data[i*4+3]>.5);
-   pickers.forEach((mesh,i)=>{if(!mesh||data[i*4+3]<.5||(hasSolid&&atlas.parts[i].system==='integumentary'))return;worldBox.copy(bounds[i]).translate(mesh.position);if(!raycaster.ray.intersectBox(worldBox,hitPoint))return;const hits=raycaster.intersectObject(mesh,false);if(hits[0]&&hits[0].distance<nearest){nearest=hits[0].distance;found=i;hit=hits[0];}});
+   pickers.forEach((mesh,i)=>{if(!mesh||data[i*4+3]<.5||(hasSolid&&atlas.parts[i].system==='integumentary'))return;worldBox.copy(bounds[i]).applyMatrix4(mesh.matrixWorld);if(!raycaster.ray.intersectBox(worldBox,hitPoint))return;const hits=raycaster.intersectObject(mesh,false);if(hits[0]&&hits[0].distance<nearest){nearest=hits[0].distance;found=i;hit=hits[0];}});
    if(symptomState.current.targeting){
     if(found<0||!hit?.face)return;
     const part=atlas.parts[found];
     if(!latest.current.selected.includes(part.id))return;
     const point=hit.object.worldToLocal(hit.point.clone());
     const normal=hit.face.normal.clone().normalize();
-    if(normal.dot(raycaster.ray.direction)>0)normal.negate();
+    if(normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(hit.object.matrixWorld)).dot(raycaster.ray.direction)>0)normal.negate();
     symptomState.current.onAnchor({
      structureId:part.id,conceptId:part.conceptId,structureName:part.name,
      point:point.toArray(),normal:normal.toArray()
@@ -127,12 +133,17 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
   const clock=new T.Clock();let lastExtent=-1;
   const animate=()=>{
    if(disposed)return;frame=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),s=latest.current;
-   const changed=lastState?.visible!==s.visible||lastState?.selected!==s.selected||lastState?.isolate!==s.isolate;
+   const proportionsChanged=lastProportions!==proportionRef.current;
+   const changed=proportionsChanged||lastState?.visible!==s.visible||lastState?.selected!==s.selected||lastState?.isolate!==s.isolate;
    const moving=Math.abs(amount-s.explode)>.0001;
    if(moving){amount=T.MathUtils.damp(amount,s.explode,8,dt);dirty=true;}
    if(changed||moving||lastExtent<0){
     const selection=new Set(s.selected);
     const solidSurface=(isBodyView(s)||(s.isolate&&s.selected.length===1&&s.selected[0]===BODY_SURFACE_ID))&&s.selected.every(id=>atlas.parts[partIndices.get(id)??-1]?.system==='integumentary');
+    const {width,height,depth}=proportionRef.current;
+    bodyScale.set(solidSurface?width/100:1,solidSurface?height/100:1,solidSurface?depth/100:1);
+    surfaceMeshes.forEach(mesh=>mesh.scale.copy(bodyScale));
+    lastProportions=proportionRef.current;
     if(surfaceMaterial.transparent===solidSurface){
      surfaceMaterial.transparent=!solidSurface;
      surfaceMaterial.opacity=solidSurface?1:.10;
@@ -151,16 +162,17 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
      if(amount<=.45){const t=amount/.45;const group=SYSTEMS.findIndex(sys=>sys.id===p.system);const angle=group/SYSTEMS.length*Math.PI*2;dx=Math.sin(angle)*t*.48;dy=(c.y-.85)*t*.28;dz=Math.cos(angle)*t*.48;}
      else {const t=(amount-.45)/.55,group=SYSTEMS.findIndex(sys=>sys.id===p.system),angle=group/SYSTEMS.length*Math.PI*2;dx=T.MathUtils.lerp(Math.sin(angle)*.48,destination.x-c.x,t);dy=T.MathUtils.lerp((c.y-.85)*.28,destination.y-c.y,t);dz=T.MathUtils.lerp(Math.cos(angle)*.48,-c.z,t);}
      const selected=selection.has(p.id);data.set([dx,dy,dz,isPartVisible(p,s)?1:0],i*4);selectedData[i*4]=selected?255:0;
-     markerPositions.set(data[i*4+3]>.5?[c.x+dx,c.y+dy,c.z+dz]:[10000,10000,10000],i*3);const mesh=pickers[i];if(mesh){mesh.position.set(dx,dy,dz);mesh.updateMatrix();mesh.updateMatrixWorld(true);}
+     markerPositions.set(data[i*4+3]>.5?[c.x+dx,c.y+dy,c.z+dz]:[10000,10000,10000],i*3);const mesh=pickers[i];if(mesh){if(p.system==='integumentary')mesh.scale.copy(bodyScale);
+     mesh.position.set(dx,dy,dz).multiply(mesh.scale);mesh.updateMatrix();mesh.updateMatrixWorld(true);}
     });partTexture.needsUpdate=true;selectionTexture.needsUpdate=true;markerGeometry.attributes.position.needsUpdate=true;lastState=s;lastExtent=amount;dirty=true;
    }
-   if(s.view!==lastView||s.reset!==lastReset){fit(s.view,amount);lastView=s.view;lastReset=s.reset;}
+   if(proportionsChanged||s.view!==lastView||s.reset!==lastReset){fit(s.view,amount);lastView=s.view;lastReset=s.reset;}
    if(moving&&!s.isolate)fit(amount>.5?'front':s.view,Math.max(0,(amount-.3)/.7));
    const compactInspector=s.inspectorOpen&&el.clientWidth<768&&el.clientHeight>=el.clientWidth&&amount<.05;
    const frameAnatomy=s.isolate||compactInspector;
-   const isolateKey=frameAnatomy?s.isolate+':'+s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen+':'+s.inspectorExpanded+':'+el.clientWidth+':'+el.clientHeight:'';
+   const isolateKey=frameAnatomy?s.isolate+':'+s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen+':'+s.inspectorExpanded+':'+bodyScale.toArray().join(',')+':'+el.clientWidth+':'+el.clientHeight:'';
    if(isolateKey!==lastIsolate||(s.isolate&&moving)){
-    if(frameAnatomy){const box=new T.Box3();atlas.parts.forEach((p,i)=>{if(s.isolate?s.selected.includes(p.id):data[i*4+3]>.5)box.union(bounds[i].clone().translate(new T.Vector3(data[i*4],data[i*4+1],data[i*4+2])));});
+    if(frameAnatomy){const box=new T.Box3();atlas.parts.forEach((p,i)=>{if(s.isolate?s.selected.includes(p.id):data[i*4+3]>.5)box.union(pickers[i]?bounds[i].clone().applyMatrix4(pickers[i]!.matrixWorld):bounds[i]);});
      if(!box.isEmpty()){const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());const w=el.clientWidth,h=el.clientHeight,mobile=w<768,landscape=w>h&&h<=600;let left=20,right=w-20,top=mobile?175:110,bottom=h-170;if(s.inspectorOpen){if(landscape){right=w-335;top=100;bottom=h-125;}else if(mobile){const sheet=document.querySelector('.detail-sheet')?.getBoundingClientRect(),header=document.querySelector('.identity')?.getBoundingClientRect();top=(header?.bottom??94)+16;bottom=Math.max(top+40,(sheet?.top??h-290)-12);}else{right=w-370;left=w>1100?285:25;}}const direction=s.view==='front'?new T.Vector3(0,0,1)
        :s.view==='back'?new T.Vector3(0,0,-1)
        :s.view==='side'?new T.Vector3(1,0,0)
@@ -180,7 +192,8 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
      if(index===undefined||(!isBodyView(s)&&data[index*4+3]<.5))continue;
      const offset=index*4;
      for(let axis=0;axis<3;axis++){
-      positions.push(anchor.point[axis]+data[offset+axis]+anchor.normal[axis]*.0015);
+      const scale=isBodyView(s)||anchor.structureId===BODY_SURFACE_ID?bodyScale.getComponent(axis):1;
+      positions.push((anchor.point[axis]+data[offset+axis]+anchor.normal[axis]*.0015)*scale);
      }
     }
     const previous=symptomGeometry.getAttribute('position');
