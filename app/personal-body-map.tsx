@@ -1,10 +1,10 @@
-import {useEffect,useState} from 'react';
+import {estimatePhotoProportions} from './photo-proportions';
+import {useEffect,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {Sheet,SheetContent,SheetDescription,SheetTitle} from '@/components/ui/sheet';
 import {defaultProportions,proportionAxes,type BodyProportions} from './body-proportions';
 
-function ReferencePhoto({label}: {label:string}) {
-  const [photo,setPhoto] = useState<File|null>(null);
+function ReferencePhoto({label,photo,setPhoto}: {label:string;photo:File|null;setPhoto:(file:File|null)=>void}) {
   const [url,setUrl] = useState('');
   const [error,setError] = useState('');
 
@@ -45,20 +45,47 @@ interface Props {
 
 function ProportionForm({value,onSave,onClose}: {value:BodyProportions;onSave:Props['onSave'];onClose:()=>void}) {
   const [draft,setDraft] = useState(value);
+  const [front,setFront] = useState<File|null>(null);
+  const [side,setSide] = useState<File|null>(null);
+  const [estimating,setEstimating] = useState(false);
+  const [notice,setNotice] = useState('');
+  const request = useRef(0);
+  useEffect(()=>()=>{request.current++;},[]);
   const [failed,setFailed] = useState(false);
   return <>
-    <p>Use photos as visual references while adjusting the figure. Photos stay in this panel and are cleared when it closes.</p>
-    <div className="reference-photos"><ReferencePhoto label="Front photo"/><ReferencePhoto label="Side photo"/></div>
+    <p>Use full-body front and side photos with space around you and a plain background. Stand upright with your arms relaxed. Photos stay in this panel and clear when it closes.</p>
+    <div className="reference-photos">
+      <ReferencePhoto label="Front photo" photo={front} setPhoto={file=>{request.current++;setEstimating(false);setNotice('');setFront(file);}}/>
+      <ReferencePhoto label="Side photo" photo={side} setPhoto={file=>{request.current++;setEstimating(false);setNotice('');setSide(file);}}/>
+    </div>
+    <Button variant="outline" disabled={!front||!side||estimating} onClick={async()=>{
+      if (!front||!side) return;
+      const current = ++request.current;
+      setEstimating(true);
+      setNotice('');
+      try {
+        const result = await estimatePhotoProportions(front,side,draft.height);
+        if (request.current!==current) return;
+        setDraft(result);
+        setNotice('Estimated width and depth. Fine-tune the sliders before applying.');
+      } catch (error) {
+        if (request.current===current) setNotice(error instanceof Error ? error.message : 'Could not estimate proportions.');
+      } finally {
+        if (request.current===current) setEstimating(false);
+      }
+    }}>{estimating?'Estimating…':'Estimate from photos'}</Button>
+    <p>Height is adjusted manually. Clothing, pose, and camera angle can affect the estimate.</p>
+    {notice && <p role="status">{notice}</p>}
     <div className="proportion-controls">
       {proportionAxes.map(axis=><label key={axis}>
         <span>{axis[0].toUpperCase()+axis.slice(1)}: {draft[axis]}%</span>
-        <input aria-label={axis} type="range" min={80} max={120} step={1} value={draft[axis]}
+        <input disabled={estimating} aria-label={axis} type="range" min={80} max={120} step={1} value={draft[axis]}
           onChange={event=>setDraft({...draft,[axis]:Number(event.target.value)})}/>
       </label>)}
     </div>
     <div className="symptom-record-actions">
-      <Button onClick={()=>{if(onSave(draft))onClose();else setFailed(true);}}>Apply proportions</Button>
-      <Button variant="ghost" onClick={()=>setDraft(defaultProportions)}>Reset sliders</Button>
+      <Button disabled={estimating} onClick={()=>{if(onSave(draft))onClose();else setFailed(true);}}>Apply proportions</Button>
+      <Button disabled={estimating} variant="ghost" onClick={()=>setDraft(defaultProportions)}>Reset sliders</Button>
     </div>
     {failed && <p role="alert">Could not save proportions in this browser.</p>}
   </>;
