@@ -53,7 +53,7 @@ function ProportionForm({value,onSave,onClose}: {value:BodyProportions;onSave:Pr
   useEffect(()=>()=>{request.current++;},[]);
   const [failed,setFailed] = useState(false);
   return <>
-    <p>Use full-body front and side photos with space around you and a plain background. Stand upright with your arms relaxed. Photos stay in this panel and clear when it closes.</p>
+    <p>Use full-body front and side photos with space around you and as little background clutter as possible. Stand upright with your arms relaxed. The estimator downloads a model, then processes photos in this browser. Photos clear when the panel closes.</p>
     <div className="reference-photos">
       <ReferencePhoto label="Front photo" photo={front} setPhoto={file=>{request.current++;setEstimating(false);setNotice('');setFront(file);}}/>
       <ReferencePhoto label="Side photo" photo={side} setPhoto={file=>{request.current++;setEstimating(false);setNotice('');setSide(file);}}/>
