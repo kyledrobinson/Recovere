@@ -73,10 +73,12 @@ function PressureDemo(){
 interface Props {
   open:boolean;
   onOpenChange:(value:boolean)=>void;
+  best:number|null;
+  onChallenge?:()=>void;
   onExplore?:()=>void;
 }
 
-export default function StudyLab({open,onOpenChange,onExplore}:Props){
+export default function StudyLab({open,onOpenChange,onExplore,onChallenge,best}:Props){
   const [index,setIndex]=useState(0);
   const lesson=lessons[index];
   const [practice,setPractice]=useState(true);
@@ -88,6 +90,9 @@ export default function StudyLab({open,onOpenChange,onExplore}:Props){
         <button aria-pressed={practice} onClick={()=>setPractice(true)}>Checkpoints</button>
         <button aria-pressed={!practice} onClick={()=>setPractice(false)}>Lessons</button>
       </div>
+      <Button className="bone-launch" variant="outline" disabled={!onChallenge} onClick={onChallenge}>
+        3D bone challenge · {best===null?'4 targets':'Best '+best+'/4'}
+      </Button>
       <div hidden={!practice}><StudyPractice/></div>
       {!practice&&<>
       <div className="fitness-filters">
