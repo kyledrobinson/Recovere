@@ -1,3 +1,5 @@
+import {normalizeAtlas} from './anatomy';
+import StudyLab from './study-lab';
 import PersonalBodyMap from './personal-body-map';
 import {proportionsKey,readProportions,type BodyProportions} from './body-proportions';
 import MovementTrialForm from './movement-trial';
@@ -31,6 +33,7 @@ export default function Home(){
  const [showPersonal,setShowPersonal]=useState(false);
  const [proportions,setProportions]=useState(readProportions);
  const [showFitness,setShowFitness]=useState(false);
+ const [showStudy,setShowStudy]=useState(false);
  const [trialId,setTrialId]=useState<string|null>(null);
  const trialMarker=symptoms.find(marker=>marker.id===trialId);
  const [assessmentId,setAssessmentId]=useState<string|null>(null);
@@ -38,7 +41,7 @@ export default function Home(){
  const [storageError,setStorageError]=useState('');
  const detailTitle=useRef<HTMLHeadingElement>(null);
  const [atlas,setAtlas]=useState<Atlas|null>(null),[state,setState]=useState(initial),[progress,setProgress]=useState(0),[error,setError]=useState(''),[panel,setPanel]=useState<'layers'|'search'|null>(null),[details,setDetails]=useState(false),[about,setAbout]=useState(false),[query,setQuery]=useState(''),[chosen,setChosen]=useState<Concept|null>(null);
- useEffect(()=>{const abort=new AbortController();setProgress(0);setError('');setAtlas(null);setChosen(null);setDetails(false);setState({...initial,visible:DEFAULT_VISIBLE});fetch('/models/atlas.json',{signal:abort.signal}).then(r=>{if(!r.ok)throw new Error('The anatomy catalogue could not be loaded.');return r.json();}).then(data=>setAtlas(data as Atlas)).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>abort.abort();},[]);
+ useEffect(()=>{const abort=new AbortController();setProgress(0);setError('');setAtlas(null);setChosen(null);setDetails(false);setState({...initial,visible:DEFAULT_VISIBLE});fetch('/models/atlas.json',{signal:abort.signal}).then(r=>{if(!r.ok)throw new Error('The anatomy catalogue could not be loaded.');return r.json();}).then(data=>setAtlas(normalizeAtlas(data as Atlas))).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>abort.abort();},[]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='/'&&!(e.target instanceof HTMLInputElement)&&!(e.target instanceof HTMLTextAreaElement)){e.preventDefault();setPanel('search');setDetails(false);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  const parts=useMemo(()=>new Map(atlas?.parts.map(p=>[p.id,p])),[atlas]);
  const counts=useMemo(()=>Object.fromEntries(SYSTEMS.map(s=>[s.id,atlas?.parts.filter(p=>p.system===s.id).length??0])),[atlas]);
@@ -93,7 +96,7 @@ export default function Home(){
   }} onProgress={n=>{setProgress(n);if(n===100)setError('');}} onError={setError}/>}
   <div className="vignette"/>
   <header className="identity"><div className="eyebrow"><span className="status-dot"/> INTERACTIVE ANATOMY</div><h1>Human Atlas<Badge variant="outline" className="edition">3D</Badge></h1><div className="identity-meta">{atlas?atlas.parts.length.toLocaleString():'2,234'} modeled pieces <span>·</span> BodyParts3D</div></header>
-  <nav className="top-actions" aria-label="Explorer panels"><Button variant="ghost" className={panel==='search'?'active':''} onClick={()=>openPanel('search')} aria-label="Search anatomy"><Search size={18}/><span>Find a structure</span><kbd>/</kbd></Button><Button variant="ghost" className="icon-button" aria-label="About this atlas" onClick={()=>{setDetails(false);setPanel(null);setAbout(true);}}><Info size={18}/></Button></nav>
+  <nav className="top-actions" aria-label="Explorer panels"><Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowStudy(true);}}>Study</Button><Button variant="ghost" className={panel==='search'?'active':''} onClick={()=>openPanel('search')} aria-label="Search anatomy"><Search size={18}/><span>Find a structure</span><kbd>/</kbd></Button><Button variant="ghost" className="icon-button" aria-label="About this atlas" onClick={()=>{setDetails(false);setPanel(null);setAbout(true);}}><Info size={18}/></Button></nav>
   <section className={`layers-panel glass ${panel==='layers'?'mobile-open':''}`} aria-label="Anatomical layers">
    <div className="panel-heading"><span>Systems</span><Button variant="ghost" className="mobile-only icon-button" onClick={()=>setPanel(null)} aria-label="Close systems"><X size={18}/></Button><Badge variant="secondary" className="desktop-only small-number">{activeSystems.length}</Badge></div>
    <div className="layer-presets">
@@ -129,6 +132,14 @@ export default function Home(){
    return true;
   }}/>
   <FitnessLibrary open={showFitness} onOpenChange={setShowFitness}/>
+  <StudyLab open={showStudy} onOpenChange={setShowStudy} onExplore={atlas ? ()=>{
+   const muscle=atlas.concepts.find(c=>c.id==='FMA22532');
+   if(muscle){
+    setShowStudy(false);
+    choose(muscle);
+    setState(s=>({...s,visible:['skeletal'],view:'front',explode:0,reset:s.reset+1}));
+   }
+  }:undefined}/>
   {placing&&<div className="target-instructions glass" role="status">
    <span>Tap the selected anatomy to mark a symptom.</span>
    <Button variant="ghost" onClick={()=>{setTargeting(false);setDetails(true);}}>Cancel</Button>

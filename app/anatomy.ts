@@ -50,3 +50,11 @@ export const EXPLANATIONS:Record<string,string> = {
  'diaphragm':'A broad muscle separating the chest and abdomen. When it contracts, it increases chest volume and helps draw air into the lungs.',
 };
 export function explanation(name:string,system:SystemId){return EXPLANATIONS[name.toLowerCase()] ?? SYSTEMS.find(s=>s.id===system)?.description ?? '';}
+
+// The source catalogue assigns both tibialis anterior meshes to the skeleton.
+export function normalizeAtlas(atlas: Atlas): Atlas {
+  const ids = new Set(atlas.concepts.find(c=>c.id==='FMA22532')?.elements);
+  return {...atlas, parts:atlas.parts.map(part=>ids.has(part.id)
+    ? {...part,system:'muscular' as const}
+    : part)};
+}
