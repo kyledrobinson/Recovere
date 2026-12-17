@@ -1,3 +1,4 @@
+import StudyPractice from './study-practice';
 import {useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {Sheet,SheetContent,SheetTitle,SheetDescription} from '@/components/ui/sheet';
@@ -78,10 +79,17 @@ interface Props {
 export default function StudyLab({open,onOpenChange,onExplore}:Props){
   const [index,setIndex]=useState(0);
   const lesson=lessons[index];
+  const [practice,setPractice]=useState(true);
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent className="study-lab glass">
       <SheetTitle>Orthotics & prosthetics</SheetTitle>
       <SheetDescription>Technician study path · Independent S102 practice</SheetDescription>
+      <div className="study-switch">
+        <button aria-pressed={practice} onClick={()=>setPractice(true)}>Checkpoints</button>
+        <button aria-pressed={!practice} onClick={()=>setPractice(false)}>Lessons</button>
+      </div>
+      <div hidden={!practice}><StudyPractice/></div>
+      {!practice&&<>
       <div className="fitness-filters">
         <label htmlFor="study-topic">Study topic</label>
         <select id="study-topic" value={index} onChange={event=>setIndex(Number(event.target.value))}>
@@ -98,6 +106,7 @@ export default function StudyLab({open,onOpenChange,onExplore}:Props){
         <details><summary>Check your answer</summary><p>{lesson.answer}</p></details>
       </section>
       <a href={lesson.source} target="_blank" rel="noreferrer">{lesson.reading} ↗</a>
+      </>}
     </SheetContent>
   </Sheet>;
 }
