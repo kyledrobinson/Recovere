@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createExplosionLayout} from '../app/explosion-layout.ts';
+import {matchesAnatomy,normalizeAtlas,canMarkPart,isPartVisible,MUSCLE_VIEW,SYSTEMS} from '../app/anatomy.ts';
 import {PointerTap} from '../app/pointer-tap.ts';
 import {atlasTools} from '../app/agent-tools.ts';
 
 for (const file of ['atlas.json']) {
-  const atlas=JSON.parse(await readFile(new URL(`../public/models/${file}`,import.meta.url)));
+  const source=JSON.parse(await readFile(new URL(`../public/models/${file}`,import.meta.url)));
+  const atlas=normalizeAtlas(source);
+  const heels=atlas.concepts.filter(c=>matchesAnatomy(c,'achilles'));
+  assert.equal(heels.length,3);
+  assert.ok(heels.every(c=>c.name.includes('calcaneal tendon')));
+  const tendons=atlas.parts.filter(p=>p.system==='tendon');
+  assert.deepEqual(tendons.map(p=>p.id).sort(),['FJ1343','FJ1405','FJ1405M','FJ1581']);
+  assert.notEqual(SYSTEMS.find(s=>s.id==='tendon').color,SYSTEMS.find(s=>s.id==='muscular').color);
+  const visible=(p,systems)=>isPartVisible(p,{visible:systems,selected:[],isolate:false});
+  for(const tendon of tendons){
+    assert.ok(canMarkPart(tendon)&&visible(tendon,MUSCLE_VIEW)&&visible(tendon,['tendon']));
+    assert.ok(!visible(tendon,['muscular']));
+  }
+  const muscle=atlas.parts.find(p=>p.name==='Right semitendinosus');
+  assert.ok(visible(muscle,MUSCLE_VIEW)&&!visible(muscle,['tendon']));
   const groups=[atlas.parts,...[...new Set(atlas.parts.map(p=>p.system))].map(system=>atlas.parts.filter(p=>p.system===system))];
   for(const group of groups) for(const aspect of [.46,1,1.7]) {
     const layout=createExplosionLayout(group,aspect),cells=[...layout.cells.values()];
