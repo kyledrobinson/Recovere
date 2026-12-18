@@ -1,0 +1,49 @@
+name: Build Recovere for Namecheap
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: recovere-production
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: node scripts/validate-atlas.mjs
+      - run: node --experimental-strip-types scripts/validate-interactions.mjs
+      - run: npm run build
+      - name: Publish checked static files to the namecheap branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          test -s index.html && test -s models/atlas.json
+          test -z "$(find . ! -type d ! -type f -print -quit)"
+          printf '%s\n' "$GITHUB_SHA" > release.txt
+          find assets models index.html favicon.svg ATTRIBUTION.md release.txt -type f -print0 |
+            sort -z | xargs -0 sha256sum > SHA256SUMS
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/namecheap >/dev/null; then
+            git fetch --depth=1 origin refs/heads/namecheap
+            parent=(-p "$(git rev-parse FETCH_HEAD)")
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/release.index"
+          git --work-tree="$PWD" add -f -- assets models index.html favicon.svg ATTRIBUTION.md release.txt SHA256SUMS
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Build $GITHUB_SHA")
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git push origin "$commit:refs/heads/namecheap"
