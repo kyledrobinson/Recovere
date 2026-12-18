@@ -1,3 +1,4 @@
+import {useBoneChallenge} from './study-bones';
 import {normalizeAtlas} from './anatomy';
 import StudyLab from './study-lab';
 import PersonalBodyMap from './personal-body-map';
@@ -44,6 +45,7 @@ export default function Home(){
  useEffect(()=>{const abort=new AbortController();setProgress(0);setError('');setAtlas(null);setChosen(null);setDetails(false);setState({...initial,visible:DEFAULT_VISIBLE});fetch('/models/atlas.json',{signal:abort.signal}).then(r=>{if(!r.ok)throw new Error('The anatomy catalogue could not be loaded.');return r.json();}).then(data=>setAtlas(normalizeAtlas(data as Atlas))).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>abort.abort();},[]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='/'&&!(e.target instanceof HTMLInputElement)&&!(e.target instanceof HTMLTextAreaElement)){e.preventDefault();setPanel('search');setDetails(false);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  const parts=useMemo(()=>new Map(atlas?.parts.map(p=>[p.id,p])),[atlas]);
+ const bones=useBoneChallenge(parts,state.reset);
  const counts=useMemo(()=>Object.fromEntries(SYSTEMS.map(s=>[s.id,atlas?.parts.filter(p=>p.system===s.id).length??0])),[atlas]);
  const activeSystems=SYSTEMS.filter(s=>counts[s.id]>0);
  const selectedParts=state.selected.map(id=>parts.get(id)).filter(p=>!!p),selected=selectedParts[0],system=SYSTEMS.find(s=>s.id===selected?.system);
@@ -85,8 +87,8 @@ export default function Home(){
    return false;
   }
  }
- return <main className="studio">
-  {atlas&&<AnatomyScene atlas={atlas} proportions={proportions} state={{...state,inspectorOpen:details&&selectedParts.length>0,inspectorExpanded:expandedDetails}} onSelect={choosePart} targeting={placing} draft={draft} symptoms={symptoms} onAnchor={anchor=>{
+ return <main className={bones.active?"studio bone-round":"studio"}>
+  {atlas&&<AnatomyScene atlas={atlas} proportions={proportions} state={bones.active?bones.scene:{...state,inspectorOpen:details&&selectedParts.length>0,inspectorExpanded:expandedDetails}} onSelect={bones.active?bones.select:choosePart} targeting={!bones.active&&placing} draft={bones.active?null:draft} symptoms={bones.active?[]:symptoms} onAnchor={anchor=>{
    const part=parts.get(anchor.structureId);
    if(!part||!canMarkPart(part))return;
    setDraft(anchor);
@@ -94,6 +96,7 @@ export default function Home(){
    setStorageError('');
    setShowSymptoms(true);
   }} onProgress={n=>{setProgress(n);if(n===100)setError('');}} onError={setError}/>}
+  {bones.active?bones.panel(()=>{setPanel(null);setShowStudy(true);}):<>
   <div className="vignette"/>
   <header className="identity"><div className="eyebrow"><span className="status-dot"/> INTERACTIVE ANATOMY</div><h1>Human Atlas<Badge variant="outline" className="edition">3D</Badge></h1><div className="identity-meta">{atlas?atlas.parts.length.toLocaleString():'2,234'} modeled pieces <span>·</span> BodyParts3D</div></header>
   <nav className="top-actions" aria-label="Explorer panels"><Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(false);setShowStudy(true);}}>Study</Button><Button variant="ghost" className={panel==='search'?'active':''} onClick={()=>openPanel('search')} aria-label="Search anatomy"><Search size={18}/><span>Find a structure</span><kbd>/</kbd></Button><Button variant="ghost" className="icon-button" aria-label="About this atlas" onClick={()=>{setDetails(false);setPanel(null);setAbout(true);}}><Info size={18}/></Button></nav>
@@ -132,7 +135,7 @@ export default function Home(){
    return true;
   }}/>
   <FitnessLibrary open={showFitness} onOpenChange={setShowFitness}/>
-  <StudyLab open={showStudy} onOpenChange={setShowStudy} onExplore={atlas ? ()=>{
+  <StudyLab best={bones.best} onChallenge={progress===100&&!error?()=>{setShowStudy(false);bones.start();}:undefined} open={showStudy} onOpenChange={setShowStudy} onExplore={atlas ? ()=>{
    const muscle=atlas.concepts.find(c=>c.id==='FMA22532');
    if(muscle){
     setShowStudy(false);
@@ -188,5 +191,6 @@ export default function Home(){
   </Sheet>
   <Sheet open={details&&selectedParts.length>0} modal={false} disablePointerDismissal onOpenChange={setDetails}><SheetContent initialFocus={detailTitle} className={`detail-sheet glass ${state.isolate?'is-isolated':''} ${expandedDetails?'details-expanded':''}`} showCloseButton={true}><div className="detail-header"><div className="detail-accent" style={{background:system?.color}}/><div className="eyebrow">{system?.name??'ANATOMY'}</div><SheetTitle ref={detailTitle} tabIndex={-1} className="structure-title">{chosen?.name}</SheetTitle><Button variant="ghost" className="mobile-detail-toggle" aria-controls="structure-details" aria-expanded={expandedDetails} onClick={()=>setExpandedDetails(open=>!open)}>{expandedDetails?'Hide details':'Show details'}</Button></div><div id="structure-details" className="detail-scroll" key={`${chosen?.id}-${state.isolate}`}><SheetDescription className="structure-description">{chosen&&selected?explanation(chosen.name,selected.system):''}</SheetDescription>{chosen&&!EXPLANATIONS[chosen.name.toLowerCase()]&&<span className="context-note">System overview · structure identified from source anatomy</span>}<div className="structure-meta"><span>Atlas reference<strong>{chosen?.id}</strong></span><span>Selected pieces<strong>{state.selected.length.toLocaleString()}</strong></span></div>{selectedParts.length>1&&<div className="member-list"><h3>Included structures</h3>{selectedParts.slice(0,50).map(p=><Button variant="ghost" key={p.id} onClick={()=>choosePart(p.id)}><span>{p.name}</span><ChevronRight size={14}/></Button>)}{selectedParts.length>50&&<p>And {selectedParts.length-50} more modeled pieces.</p>}</div>}<a className="source-link" href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noreferrer">View anatomical source <ArrowUpRight size={14}/></a></div><div className="detail-actions">{canMark&&<Button variant="outline" onClick={()=>{setDetails(false);setPanel(null);setTargeting(true);setState(s=>({...s,rotate:false}));}}>Mark symptom</Button>}<Button className={`primary-action ${state.isolate?'active':''}`} onClick={()=>setState(s=>({...s,isolate:!s.isolate,explode:0}))}><Focus size={18}/>{state.isolate?'Show surrounding anatomy':'Isolate structure'}<ChevronRight size={16}/></Button><Button variant="ghost" className="secondary-action" onClick={()=>{setState(s=>({...s,selected:[],isolate:false}));setDetails(false);}}>Clear selection</Button></div></SheetContent></Sheet>
   <Sheet open={about} onOpenChange={setAbout}><SheetContent className="about-sheet glass"><div className="eyebrow">SOURCE & SCOPE</div><SheetTitle className="structure-title">A body, revealed.</SheetTitle><SheetDescription>Explore the adult male reference anatomy from BodyParts3D.</SheetDescription><div className="about-copy"><p><strong>Male · BodyParts3D</strong><br/>2,234 individual meshes and 3,432 named concepts from an adult male reference anatomy.</p><p>This reference does not contain every human structure or variation. Named concepts can contain multiple pieces; each source mesh is rendered once.</p><p>Colors and system groupings are designed for exploration. The geometry is simplified for the web, and short explanations provide general educational context. This is an anatomical reference, not a diagnostic or surgical tool.</p><h3>Source</h3><p>BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noreferrer">Dataset license <ArrowUpRight size={14}/></a><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html" target="_blank" rel="noreferrer">Original geometry & metadata <ArrowUpRight size={14}/></a><a href="https://academic.oup.com/nar/article/37/suppl_1/D782/1000752" target="_blank" rel="noreferrer">Read the source publication <ArrowUpRight size={14}/></a></div></SheetContent></Sheet>
+ </>}
  </main>;
 }
