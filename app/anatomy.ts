@@ -1,7 +1,8 @@
-export type SystemId = 'skeletal'|'muscular'|'arterial'|'venous'|'nervous'|'digestive'|'respiratory'|'urinary'|'reproductive'|'lymphatic'|'endocrine'|'integumentary'|'connective'|'sensory'|'cardiac';
+export type SystemId = 'skeletal'|'muscular'|'tendon'|'arterial'|'venous'|'nervous'|'digestive'|'respiratory'|'urinary'|'reproductive'|'lymphatic'|'endocrine'|'integumentary'|'connective'|'sensory'|'cardiac';
 export const SYSTEMS: {id:SystemId;name:string;color:string;description:string}[] = [
  {id:'skeletal',name:'Skeleton',color:'#e9d8bd',description:'Bones form the supporting framework of the body, protect organs, and provide attachment points for muscles. Their internal tissue also stores minerals and produces blood cells.'},
  {id:'muscular',name:'Muscles',color:'#a85b50',description:'Skeletal muscles generate movement by pulling on their attachments. Together with tendons, they move joints, stabilize posture, and produce heat.'},
+ {id:'tendon',name:'Tendons',color:'#178ac4',description:'Tendons transmit force from muscles to other structures, usually bones. This layer shows individually modelled tendons, including both Achilles tendons.'},
  {id:'cardiac',name:'Heart',color:'#b96760',description:'The heart is a muscular pump with four chambers. Its valves direct blood forward through the pulmonary and systemic circuits.'},
  {id:'sensory',name:'Sensory organs',color:'#b0c8ce',description:'These structures contribute to special senses, including sight, hearing, and balance. Their specialized tissues detect stimuli and work with the nervous system to convey information.'},
  {id:'arterial',name:'Arteries',color:'#c05245',description:'The heart drives blood through the circulation. Arteries carry blood away from the heart to supply tissues or, in the pulmonary circuit, to the lungs.'},
@@ -22,6 +23,7 @@ export interface Atlas {version:string;sex?:'male';source?:string;scope?:string;
 export type View = 'three-quarter'|'front'|'back'|'side';
 export interface SceneState {studyRound?:boolean;inspectorOpen?:boolean;inspectorExpanded?:boolean;explode:number;visible:SystemId[];selected:string[];isolate:boolean;view:View;rotate:boolean;reset:number}
 export const DEFAULT_VISIBLE: SystemId[] = ['integumentary'];
+export const MUSCLE_VIEW: SystemId[] = ['muscular','tendon'];
 export const BODY_SURFACE_ID = 'FJ2810';
 
 export function isBodyView(state: Pick<SceneState,'visible'|'isolate'>): boolean {
@@ -36,7 +38,7 @@ export function isPartVisible(part: Part,state: SceneState): boolean {
 }
 
 export function canMarkPart(part: Part): boolean {
- return part.id===BODY_SURFACE_ID || ['skeletal','muscular','connective'].includes(part.system);
+ return part.id===BODY_SURFACE_ID || ['skeletal','muscular','tendon','connective'].includes(part.system);
 }
 export const EXPLANATIONS:Record<string,string> = {
  'heart':'A muscular pump in the chest. Its right side sends blood to the lungs; its left side sends blood through the systemic circulation.',
@@ -54,7 +56,17 @@ export function explanation(name:string,system:SystemId){return EXPLANATIONS[nam
 // The source catalogue assigns both tibialis anterior meshes to the skeleton.
 export function normalizeAtlas(atlas: Atlas): Atlas {
   const ids = new Set(atlas.concepts.find(c=>c.id==='FMA22532')?.elements);
-  return {...atlas, parts:atlas.parts.map(part=>ids.has(part.id)
-    ? {...part,system:'muscular' as const}
-    : part)};
+  const parts=atlas.parts.map((part):Part=>{
+    if(ids.has(part.id)) return {...part,system:'muscular'};
+    // Match separate tendon meshes, leaving tendinous arches and semitendinosus intact.
+    if(part.system==='connective' && /\btendon\b/i.test(part.name)) return {...part,system:'tendon'};
+    return part;
+  });
+  return {...atlas,parts};
+}
+
+export function matchesAnatomy(concept:Concept,term:string){
+  const name=concept.name.toLowerCase();
+  return name.includes(term)||concept.id.toLowerCase().includes(term)||
+    (name.includes('calcaneal tendon')&&name.replace('calcaneal','achilles').includes(term));
 }

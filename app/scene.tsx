@@ -130,6 +130,11 @@ export default function AnatomyScene({atlas,state,onSelect,onProgress,onError,ta
    if(found<0&&amount>.45)found=findTarget(e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?24:16);if(found>=0){hover.hidden=true;select.current(atlas.parts[found].id);}
   };
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',cancel);
+  // Pointer-up already handles canvas taps. A synthesized click can otherwise
+  // activate a newly opened sheet button beneath the same finger.
+  renderer.domElement.addEventListener('touchend',event=>{
+   if(event.cancelable)event.preventDefault();
+  },{passive:false});
   const clock=new T.Clock();let lastExtent=-1;
   const animate=()=>{
    if(disposed)return;frame=requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),s=latest.current;
