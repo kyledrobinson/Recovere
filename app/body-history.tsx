@@ -5,7 +5,7 @@ import {recordedTime,symptomTypes,type SymptomMarker} from './symptoms';
 interface Props {
   markers: SymptomMarker[];
   canShow: (id: string) => boolean;
-  onShow: (id: string) => void;
+  onShow: (marker: SymptomMarker) => void;
   onTrial: (id: string) => void;
   onAssess: (id: string) => void;
   onRemove: (id: string) => void;
@@ -17,7 +17,7 @@ export default function BodyHistory({markers,canShow,onShow,onTrial,onAssess,onR
   const [structure,setStructure] = useState('');
   const [symptom,setSymptom] = useState('');
   const structures = useMemo(() => Array.from(
-    new Map(markers.map(marker => [marker.structureId,marker.structureName]))
+    new Map(markers.map(marker => [marker.structureId,marker.structureName + (marker.structureId.startsWith("za1-")?" · Tendon atlas":"")]))
   ).sort((a,b) => a[1].localeCompare(b[1])),[markers]);
   const history = useMemo(() => {
     const sorted = [...markers].reverse().sort((a,b) => (recordedTime(b) ?? 0) - (recordedTime(a) ?? 0));
@@ -58,7 +58,7 @@ export default function BodyHistory({markers,canShow,onShow,onTrial,onAssess,onR
           {time === null ? <p className="history-date">Date unavailable</p> :
             <time className="history-date" dateTime={new Date(time).toISOString()}>{dateFormat.format(time)}</time>}
           <h3><strong>{marker.structureName}</strong></h3>
-          <p>{marker.type} &middot; {marker.intensity}/10</p>
+          <p>{marker.structureId.startsWith("za1-")?'Tendon atlas':'BodyParts3D'} &middot; {marker.type} &middot; {marker.intensity}/10</p>
           {previous && <p className="history-comparison">
             {delta === 0 ? 'Same intensity' : `${Math.abs(delta)} ${delta > 0 ? 'higher' : 'lower'}`} than the previous report for this structure and symptom ({previous.intensity}/10).
           </p>}
@@ -79,7 +79,7 @@ export default function BodyHistory({markers,canShow,onShow,onTrial,onAssess,onR
             <Button variant="outline" onClick={()=>onAssess(marker.id)}>
               {marker.assessment ? 'Edit assessment' : 'Start assessment'}
             </Button>
-            <Button variant="outline" disabled={!canShow(marker.structureId)} onClick={()=>onShow(marker.structureId)}>Show structure</Button>
+            <Button variant="outline" disabled={!canShow(marker.structureId)} onClick={()=>onShow(marker)}>Show structure</Button>
             <Button variant="ghost" aria-label={`Remove ${marker.type} marker on ${marker.structureName}`} onClick={()=>onRemove(marker.id)}>Remove</Button>
           </div>
         </article>;
